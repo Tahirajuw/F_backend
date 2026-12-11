@@ -16,9 +16,25 @@ const app = express();
 
 // ─── MIDDLEWARE ───────────────────────────────────────────────
 app.use(helmet());
+// Allowed browser/app origins:
+//  - https://localhost / capacitor://localhost  -> the Android app (Capacitor WebView)
+//  - http://localhost:8443                      -> local dev server
+//  - FRONTEND_URL                               -> one or more extra origins, comma separated
+const allowedOrigins = [
+  'https://localhost',
+  'capacitor://localhost',
+  'http://localhost',
+  'http://localhost:8443',
+  ...(process.env.FRONTEND_URL || '').split(',').map((o) => o.trim()).filter(Boolean),
+];
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:8443',
-  credentials: true
+  origin: (origin, callback) => {
+    // Requests without an Origin header (curl, server-to-server, Stripe webhooks) are allowed
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error(`CORS: origin not allowed: ${origin}`));
+  },
+  credentials: true,
 }));
 const paymentRoutes = require('./routes/payments');
 app.use(
